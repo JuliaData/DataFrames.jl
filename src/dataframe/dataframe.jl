@@ -605,10 +605,16 @@ end
 end
 
 @inline function Base.getindex(df::DataFrame, row_inds::AbstractVector{T}, ::Colon) where T
-    @boundscheck if !checkindex(Bool, axes(df, 1), row_inds)
+    @boundscheck _check_row_bounds(df, row_inds)
+    return _getindex_rows(df, row_inds)
+end
+
+# Keep the index scan out of callers without disabling @inbounds.
+@noinline function _check_row_bounds(df::DataFrame, row_inds::AbstractVector)
+    if !checkindex(Bool, axes(df, 1), row_inds)
         throw(BoundsError(df, (row_inds, :)))
     end
-    return _getindex_rows(df, row_inds)
+    return nothing
 end
 
 function _getindex_rows(df::DataFrame, row_inds::AbstractVector{T}) where T
