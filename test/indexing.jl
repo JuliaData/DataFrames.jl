@@ -100,6 +100,36 @@ using Test, DataFrames, Unicode, Random
     @test eachcol(df[Not(Int[]), Not([])])[1] !== df[!, 1]
 end
 
+@testset "getindex DataFrame rows and all columns" begin
+    for df in (DataFrame(), DataFrame(a=1:3), DataFrame(a=1:3, b=4:6))
+        metadata!(df, "table", "note", style=:note)
+        for col in names(df)
+            colmetadata!(df, col, "column", "note", style=:note)
+        end
+        for rows in (Int[], collect(1:nrow(df)), trues(nrow(df)))
+            result = df[rows, :]
+            @test result == (@inbounds df[rows, :])
+            @test metadata(result, "table") == "note"
+            for col in names(df)
+                @test result[!, col] == df[!, col][rows]
+                @test result[!, col] !== df[!, col]
+                @test colmetadata(result, col, "column") == "note"
+            end
+        end
+        for rows in ([0], [nrow(df) + 1], trues(nrow(df) + 1))
+            err = try
+                df[rows, :]
+                nothing
+            catch e
+                e
+            end
+            @test err isa BoundsError
+            @test err.a === df
+            @test err.i == (rows, :)
+        end
+    end
+end
+
 @testset "getindex df[!, col]" begin
     x = [1, 2, 3]
     df = DataFrame(x=x, copycols=false)

@@ -608,6 +608,10 @@ end
     @boundscheck if !checkindex(Bool, axes(df, 1), row_inds)
         throw(BoundsError(df, (row_inds, :)))
     end
+    return _getindex_rows(df, row_inds)
+end
+
+function _getindex_rows(df::DataFrame, row_inds::AbstractVector{T}) where T
     idx = copy(index(df))
 
     if ncol(df) == 1
