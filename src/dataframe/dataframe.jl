@@ -309,30 +309,37 @@ function DataFrame(d::AbstractDict; copycols::Bool=true)
     return df
 end
 
-function DataFrame(; kwargs...)
-    if isempty(kwargs)
-        DataFrame([], Index())
-    else
-        cnames = Symbol[]
-        columns = Any[]
-        copycols = true
-        for (kw, val) in kwargs
-            if kw === :copycols
-                if val isa Bool
-                    copycols = val
-                else
-                    throw(ArgumentError("the `copycols` keyword argument must be Boolean"))
-                end
-            elseif kw === :makeunique
-                    throw(ArgumentError("the `makeunique` keyword argument is not allowed " *
-                                        "in DataFrame(; kwargs...) constructor"))
-            else
-                push!(cnames, kw)
-                push!(columns, val)
-            end
+DataFrame(; kwargs...) = _dataframe_from_kwargs(keys(kwargs), values(kwargs))
+
+# Share the constructor across different column names and types.
+Base.@nospecializeinfer @noinline function _dataframe_from_kwargs(
+    names::Tuple{Vararg{Symbol}}, vals::NamedTuple)
+    @nospecialize names vals
+    n = length(vals)
+    n == 0 && return DataFrame([], Index())
+
+    cnames = sizehint!(Symbol[], n)
+    columns = sizehint!(Any[], n)
+    copycols = true
+    for i in 1:n
+        kw, val = names[i], vals[i]
+        if kw === :copycols
+            val isa Bool ||
+                throw(ArgumentError("the `copycols` keyword argument " *
+                                    "must be Boolean"))
+            copycols = val
+        elseif kw === :makeunique
+            throw(ArgumentError("the `makeunique` keyword argument " *
+                                "is not allowed in DataFrame(; kwargs...) " *
+                                "constructor"))
+        else
+            push!(cnames, kw)
+            push!(columns, val)
         end
-        DataFrame(columns, Index(cnames), copycols=copycols)
     end
+    # Keyword names are already unique, so skip the duplicate check.
+    lookup = Dict{Symbol, Int}(zip(cnames, eachindex(cnames)))
+    return DataFrame(columns, Index(lookup, cnames), copycols=copycols)
 end
 
 function DataFrame(columns::AbstractVector, cnames::AbstractVector{Symbol};
@@ -605,9 +612,19 @@ end
 end
 
 @inline function Base.getindex(df::DataFrame, row_inds::AbstractVector{T}, ::Colon) where T
-    @boundscheck if !checkindex(Bool, axes(df, 1), row_inds)
+    @boundscheck _check_row_bounds(df, row_inds)
+    return _getindex_rows(df, row_inds)
+end
+
+# Keep the index scan out of callers without disabling @inbounds.
+@noinline function _check_row_bounds(df::DataFrame, row_inds::AbstractVector)
+    if !checkindex(Bool, axes(df, 1), row_inds)
         throw(BoundsError(df, (row_inds, :)))
     end
+    return nothing
+end
+
+function _getindex_rows(df::DataFrame, row_inds::AbstractVector{T}) where T
     idx = copy(index(df))
 
     if ncol(df) == 1

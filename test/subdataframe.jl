@@ -193,6 +193,11 @@ end
     @test df.y == 2:6
     @test_throws ArgumentError df.z
 
+    sub = view(df, [3, 1], [:y])
+    @test sub.y == [4.0, 2.0]
+    @test parent(sub.y) === y
+    @test_throws ArgumentError sub.x
+
     df[:, :x] = 1:5
     @test df.x == 1:5
     @test x == [1; 1:5; 7:10]

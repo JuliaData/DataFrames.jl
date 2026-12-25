@@ -112,11 +112,12 @@ end
     @test df.y === y
     @test_throws ArgumentError DataFrame(x=x, y=y, copycols=1)
 
-    df = DataFrame(x=x, y=y, copycols=false)
+    # A constructor option between columns must not shift their indices.
+    df = DataFrame(y=y, copycols=false, x=x)
     @test size(df) == (3, 2)
-    @test propertynames(df) == [:x, :y]
-    @test df.x === x
-    @test df.y === y
+    @test propertynames(df) == [:y, :x]
+    @test df.y === df[!, 1] === y
+    @test df.x === df[!, 2] === x
 end
 
 @testset "DataFrame constructor" begin

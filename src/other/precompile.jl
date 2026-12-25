@@ -14,6 +14,15 @@ PrecompileTools.@compile_workload begin
     groupby(df, :p)
     groupby(df, :q)
     gdf = groupby(df, :b)
+    # Group views with all columns and with a column selection use different indices.
+    group = first(gdf)
+    for sub in (group, view(group, :, [:a, :b, :f]))
+        for name in (:a, :b, :f)
+            column = getproperty(sub, name)
+            precompile(getindex, (typeof(column), Int))
+            eltype(column) <: Number && precompile(sum, (typeof(column),))
+        end
+    end
     combine(gdf, :c, [:c :f] .=> [sum, mean, std], :c => :d, [:a, :c] => cor)
     transform(gdf, :c, [:c :f] .=> [sum, mean, std], :c => :d, [:a, :c] => cor)
     innerjoin(df, df, on=:a, makeunique=true)
