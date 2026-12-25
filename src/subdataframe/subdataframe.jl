@@ -137,6 +137,9 @@ rows(sdf::SubDataFrame) = getfield(sdf, :rows)
 Base.parent(sdf::SubDataFrame) = getfield(sdf, :parent)
 Base.parentindices(sdf::SubDataFrame) = (rows(sdf), parentcols(index(sdf)))
 
+# Share column lookup across callers instead of compiling it for each literal name.
+Base.@constprop :none @noinline Base.getproperty(sdf::SubDataFrame, col::Symbol) = sdf[!, col]
+
 Base.@propagate_inbounds Base.view(adf::AbstractDataFrame, rowinds, colind::ColumnIndex) =
     view(adf[!, colind], rowinds)
 Base.@propagate_inbounds Base.view(adf::AbstractDataFrame, ::typeof(!), colind::ColumnIndex) =
